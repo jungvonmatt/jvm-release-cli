@@ -45,6 +45,8 @@ export interface ChangelogConfig {
   jiraApiEmail?: string;
   jiraApiToken?: string;
   ticketPattern?: string;
+  /** Matches placeholder keys such as `PROJ-0`: not listed as tickets, and removed from the titles */
+  ignorePattern?: string;
   githubToken?: string;
   gitlabToken?: string;
   /** Overrides the provider detected from the `origin` host (needed for self-hosted instances) */
