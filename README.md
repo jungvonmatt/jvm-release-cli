@@ -121,6 +121,11 @@ To write the config by hand, create one of the following files (resolved by `@ju
   // Optional: regex used to extract ticket IDs from commit messages (default: [A-Z]+-\d+)
   "ticketPattern": "((PROJ|TEAM)-[0-9]{3,})",
 
+  // Optional: regex for placeholder keys of work without a ticket. It must match the whole key,
+  // so "PROJ-0" does not match PROJ-01. Matching keys are not listed as tickets. Their commits go
+  // to "Other Commits", without the key at the start or end of the title.
+  "ignorePattern": "(PROJ|TEAM)-0+",
+
   // Optional: API tokens for pull/merge request links and GitLab releases.
   // Without a token, the CLI uses `gh` (GitHub) or `glab` (GitLab) if it is installed and logged in.
   "githubToken": "ghp_...",

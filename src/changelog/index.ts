@@ -27,7 +27,7 @@ export async function generateChangelog(range: string, config: ChangelogConfig):
 
   // 4. Extract ticket IDs from consolidated text
   const pattern = config.ticketPattern ?? "[A-Z]+-\\d+";
-  const ticketKeys = extractTickets(nodes, pattern);
+  const ticketKeys = extractTickets(nodes, pattern, config.ignorePattern);
 
   // 5. Fetch ticket metadata from Jira (graceful fallback)
   const tickets = await fetchJiraTickets(ticketKeys, config);

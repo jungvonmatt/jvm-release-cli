@@ -151,6 +151,18 @@ describe("extractTickets", () => {
     expect(tickets).toHaveLength(2);
   });
 
+  test("leaves out tickets that ignorePattern matches as a whole", () => {
+    const nodes: GraphNode[] = [
+      {
+        commit: makeCommit(),
+        fullText: "PROJ-0 TEAM-000 PROJ-01 PROJ-10 did something",
+        merged: [],
+      },
+    ];
+
+    expect(extractTickets(nodes, "[A-Z]+-\\d+", "PROJ-0|TEAM-0+")).toEqual(["PROJ-01", "PROJ-10"]);
+  });
+
   test("deduplicates ticket IDs", () => {
     const nodes: GraphNode[] = [
       {
