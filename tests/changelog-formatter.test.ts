@@ -84,6 +84,26 @@ describe("formatChangelog", () => {
   });
 });
 
+describe("formatChangelog with unknown tickets", () => {
+  test("lists a commit whose only key is not a listed ticket under Other Commits", () => {
+    const nodes = [makeNode("aaa", "PROJ-99 Update deps")];
+
+    expect(formatChangelog(nodes, new Map(), [], baseConfig)).toBe(
+      "## Other Commits\n\n- PROJ-99 Update deps (aaa)",
+    );
+  });
+
+  test("lists a commit with an unknown and a known key only under the known ticket", () => {
+    const nodes = [makeNode("aaa", "PROJ-99 PROJ-1 Update deps")];
+
+    const result = formatChangelog(nodes, new Map(), ["PROJ-1"], baseConfig);
+
+    expect(result).toContain("[PROJ-1]");
+    expect(result).not.toContain("PROJ-99");
+    expect(result).not.toContain("Other Commits");
+  });
+});
+
 describe("formatChangelog with ignorePattern", () => {
   const config: ChangelogConfig = { ...baseConfig, ignorePattern: "PROJ-0|TEAM-0+" };
 

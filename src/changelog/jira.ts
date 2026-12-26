@@ -28,16 +28,18 @@ export async function verifyJiraCredentials(config: ChangelogConfig): Promise<bo
 
 /**
  * Fetches ticket metadata from Jira via bulk JQL search.
- * Returns a Map of ticket key → JiraTicket.
- * Falls back gracefully (returns empty map) if credentials are missing or API fails.
+ *
+ * `unknownKeys` are the keys that do not exist in Jira or that the user cannot see. A key is only
+ * unknown if Jira answered the search in full and accepts the credentials. If credentials are
+ * missing or the API fails, the keys are in neither result, so that an outage does not hide tickets.
  */
 export async function fetchJiraTickets(
   ticketKeys: string[],
   config: ChangelogConfig,
-): Promise<Map<string, JiraTicket>> {
-  const result = new Map<string, JiraTicket>();
+): Promise<{ tickets: Map<string, JiraTicket>; unknownKeys: string[] }> {
+  const tickets = new Map<string, JiraTicket>();
 
-  if (ticketKeys.length === 0) return result;
+  if (ticketKeys.length === 0) return { tickets, unknownKeys: [] };
 
   const host = config.jiraApiHost ?? config.jiraBaseUrl;
   const email = config.jiraApiEmail;
@@ -51,7 +53,7 @@ export async function fetchJiraTickets(
     console.warn(
       `⚠️  Jira credentials not configured. Falling back to raw commit summaries. ${setup}`,
     );
-    return result;
+    return { tickets, unknownKeys: [] };
   }
 
   // Jira JQL has a limit on query length, batch in groups of 50
@@ -59,6 +61,8 @@ export async function fetchJiraTickets(
   for (let i = 0; i < ticketKeys.length; i += 50) {
     batches.push(ticketKeys.slice(i, i + 50));
   }
+
+  const missingKeys: string[] = [];
 
   for (const batch of batches) {
     const jql = `key IN (${batch.join(",")})`;
@@ -106,15 +110,21 @@ export async function fetchJiraTickets(
             assignee: { displayName: string } | null;
           };
         }>;
+        /** `false` if Jira Cloud split the result into pages */
+        isLast?: boolean;
       };
 
       for (const issue of data.issues) {
-        result.set(issue.key, {
+        tickets.set(issue.key, {
           key: issue.key,
           summary: issue.fields.summary,
           type: issue.fields.issuetype.name,
           assignee: issue.fields.assignee?.displayName ?? null,
         });
+      }
+
+      if (data.isLast !== false) {
+        missingKeys.push(...batch.filter((key) => !tickets.has(key)));
       }
     } catch (error) {
       console.warn(
@@ -124,11 +134,18 @@ export async function fetchJiraTickets(
   }
 
   // Jira Cloud answers a search with bad credentials as anonymous: 200 OK and no issues
-  if (result.size === 0) {
+  if (missingKeys.length > 0 && (await verifyJiraCredentials(config))) {
+    console.warn(
+      `⚠️  Jira does not know ${missingKeys.join(", ")}. Handled like commits without a ticket. Check for typos and project access.`,
+    );
+    return { tickets, unknownKeys: missingKeys };
+  }
+
+  if (tickets.size === 0) {
     console.warn(
       `⚠️  Jira returned none of the ${ticketKeys.length} tickets. Check the Jira API email, token and project access.`,
     );
   }
 
-  return result;
+  return { tickets, unknownKeys: [] };
 }

@@ -334,6 +334,8 @@ Markdown formatter
 
 **Commits without a Jira ticket** appear in an "Other Commits" section. Noise commits (e.g. branch-merge bookkeeping, l10n syncs) are filtered automatically.
 
+**Ticket keys that Jira does not know** (typos, or projects that the Jira user cannot see) are handled like commits without a ticket. The key stays in the title and the CLI prints a warning. To remove a placeholder key such as `PROJ-0` from the titles and skip the warning, set `ignorePattern`. If Jira is unreachable, or the credentials are missing or rejected, all keys are listed in a "Tickets" section instead.
+
 **Pull/merge request links:** the CLI finds the request number in each mainline commit:
 
 | Provider | Merge commit                                   | Squash commit        |

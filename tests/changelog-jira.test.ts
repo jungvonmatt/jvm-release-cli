@@ -10,6 +10,20 @@ const config: ChangelogConfig = {
 
 const fetchMock = vi.fn();
 
+const issue = (key: string) => ({
+  key,
+  fields: { summary: "Basket", issuetype: { name: "Story" }, assignee: null },
+});
+
+/** Answers the search with `search` and the credentials check with the status `myself` */
+function mockJira({ search, myself = 200 }: { search: object; myself?: number }) {
+  fetchMock.mockImplementation(async (url: string) =>
+    url.endsWith("/myself")
+      ? { ok: myself === 200, status: myself }
+      : { ok: true, status: 200, json: async () => search },
+  );
+}
+
 beforeEach(() => {
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
@@ -40,7 +54,7 @@ describe("fetchJiraTickets", () => {
       }),
     });
 
-    const tickets = await fetchJiraTickets(["PROJ-1"], config);
+    const { tickets, unknownKeys } = await fetchJiraTickets(["PROJ-1"], config);
 
     expect(tickets.get("PROJ-1")).toEqual({
       key: "PROJ-1",
@@ -48,18 +62,53 @@ describe("fetchJiraTickets", () => {
       type: "Story",
       assignee: "Alice",
     });
+    expect(unknownKeys).toEqual([]);
     expect(console.warn).not.toHaveBeenCalled();
   });
 
-  test("warns when Jira answers with no issues (bad credentials on Jira Cloud)", async () => {
-    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ issues: [] }) });
+  test("reports the keys that Jira does not return as unknown", async () => {
+    mockJira({ search: { issues: [issue("PROJ-1")] } });
 
-    const tickets = await fetchJiraTickets(["PROJ-1", "PROJ-2"], config);
+    const { tickets, unknownKeys } = await fetchJiraTickets(["PROJ-1", "PROJ-99"], config);
 
-    expect(tickets.size).toBe(0);
+    expect([...tickets.keys()]).toEqual(["PROJ-1"]);
+    expect(unknownKeys).toEqual(["PROJ-99"]);
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("PROJ-99"));
+  });
+
+  test("reports all keys as unknown when Jira returns none and accepts the credentials", async () => {
+    mockJira({ search: { issues: [] } });
+
+    const { unknownKeys } = await fetchJiraTickets(["PROJ-98", "PROJ-99"], config);
+
+    expect(unknownKeys).toEqual(["PROJ-98", "PROJ-99"]);
+  });
+
+  test("reports no unknown keys when Jira rejects the credentials", async () => {
+    mockJira({ search: { issues: [] }, myself: 401 });
+
+    const { unknownKeys } = await fetchJiraTickets(["PROJ-1", "PROJ-2"], config);
+
+    expect(unknownKeys).toEqual([]);
     expect(console.warn).toHaveBeenCalledWith(
       expect.stringContaining("Jira returned none of the 2 tickets"),
     );
+  });
+
+  test("reports no unknown keys when the search fails", async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 500 });
+
+    const { unknownKeys } = await fetchJiraTickets(["PROJ-1"], config);
+
+    expect(unknownKeys).toEqual([]);
+  });
+
+  test("reports no unknown keys when Jira returns only a part of the result", async () => {
+    mockJira({ search: { issues: [issue("PROJ-1")], isLast: false } });
+
+    const { unknownKeys } = await fetchJiraTickets(["PROJ-1", "PROJ-2"], config);
+
+    expect(unknownKeys).toEqual([]);
   });
 });
 
