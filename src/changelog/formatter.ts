@@ -52,7 +52,7 @@ const formatAuthors = (pullRequests: PullRequest[]): string => {
  * Formats the changelog as a Markdown string.
  *
  * Groups tickets by issue type in the hardcoded order.
- * Appends an "Other Commits" section for commits without tickets (filtered for noise).
+ * Appends an "Other Commits" section for commits without a key in `ticketKeys` (filtered for noise).
  * With `requirePullRequest`, lists only tickets that are linked to a pull/merge request.
  */
 export function formatChangelog(
@@ -65,7 +65,10 @@ export function formatChangelog(
   const sections: string[] = [];
   const pattern = config.ticketPattern ?? "[A-Z]+-\\d+";
   const ticketsByNode = new Map(
-    nodes.map((node) => [node, extractTickets([node], pattern, config.ignorePattern)]),
+    nodes.map((node) => [
+      node,
+      extractTickets([node], pattern).filter((key) => ticketKeys.includes(key)),
+    ]),
   );
 
   // Pull/merge requests per ticket, from the commits that mention the ticket

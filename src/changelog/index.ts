@@ -30,10 +30,11 @@ export async function generateChangelog(range: string, config: ChangelogConfig):
   const ticketKeys = extractTickets(nodes, pattern, config.ignorePattern);
 
   // 5. Fetch ticket metadata from Jira (graceful fallback)
-  const tickets = await fetchJiraTickets(ticketKeys, config);
+  const { tickets, unknownKeys } = await fetchJiraTickets(ticketKeys, config);
+  const listedKeys = ticketKeys.filter((key) => !unknownKeys.includes(key));
 
   // 6. Format as Markdown
-  return formatChangelog(nodes, tickets, ticketKeys, config, {
+  return formatChangelog(nodes, tickets, listedKeys, config, {
     requirePullRequest: Boolean(client && config.onlyTicketsWithPullRequest),
   });
 }
