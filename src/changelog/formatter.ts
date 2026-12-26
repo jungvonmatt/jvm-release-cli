@@ -26,6 +26,21 @@ function isNoiseCommit(subject: string): boolean {
   return NOISE_PATTERNS.some((p) => p.test(subject));
 }
 
+/**
+ * Removes a ticket that matches `ignorePattern` from the start and the end of a title, with its
+ * brackets and separator. A key inside the title stays, because the text around it may depend on it.
+ */
+const removeIgnoredTickets = (title: string, ignorePattern?: string): string => {
+  if (!ignorePattern) return title;
+
+  const key = `[[(]?(?:${ignorePattern})[\\])]?`;
+  const result = title
+    .replace(new RegExp(`^${key}(?:\\s*:|\\s+[-–])?(?:\\s+|$)`), "")
+    .replace(new RegExp(`\\s+${key}$`), "");
+  // A title that is only the key says more than an empty line
+  return result || title;
+};
+
 const formatPullRequestLink = (pr: PullRequest): string => `[${pr.reference}](${pr.url})`;
 
 const formatAuthors = (pullRequests: PullRequest[]): string => {
@@ -49,7 +64,9 @@ export function formatChangelog(
 ): string {
   const sections: string[] = [];
   const pattern = config.ticketPattern ?? "[A-Z]+-\\d+";
-  const ticketsByNode = new Map(nodes.map((node) => [node, extractTickets([node], pattern)]));
+  const ticketsByNode = new Map(
+    nodes.map((node) => [node, extractTickets([node], pattern, config.ignorePattern)]),
+  );
 
   // Pull/merge requests per ticket, from the commits that mention the ticket
   const pullRequestsByTicket = new Map<string, PullRequest[]>();
@@ -131,13 +148,12 @@ export function formatChangelog(
     sections.push("## Other Commits\n");
     for (const node of otherCommits) {
       const pr = node.pullRequest;
+      const title = removeIgnoredTickets(pr?.title ?? node.commit.subject, config.ignorePattern);
       if (pr) {
         const authors = formatAuthors([pr]);
-        sections.push(
-          `- ${pr.title} (${formatPullRequestLink(pr)})${authors ? ` ${authors}` : ""}`,
-        );
+        sections.push(`- ${title} (${formatPullRequestLink(pr)})${authors ? ` ${authors}` : ""}`);
       } else {
-        sections.push(`- ${node.commit.subject} (${node.commit.hash.slice(0, 7)})`);
+        sections.push(`- ${title} (${node.commit.hash.slice(0, 7)})`);
       }
     }
     sections.push("");

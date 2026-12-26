@@ -84,6 +84,63 @@ describe("formatChangelog", () => {
   });
 });
 
+describe("formatChangelog with ignorePattern", () => {
+  const config: ChangelogConfig = { ...baseConfig, ignorePattern: "PROJ-0|TEAM-0+" };
+
+  test.for([
+    ["PROJ-0 Update deps", "Update deps"],
+    ["TEAM-000 Update deps", "Update deps"],
+    ["PROJ-0: Update deps", "Update deps"],
+    ["PROJ-0 - Update deps", "Update deps"],
+    ["[PROJ-0] Update deps", "Update deps"],
+    ["chore: update deps [PROJ-0]", "chore: update deps"],
+    ["chore: update deps (PROJ-0)", "chore: update deps"],
+  ])("lists the commit %j as %j", ([subject, expected]) => {
+    const result = formatChangelog([makeNode("aaa", subject!)], new Map(), [], config);
+
+    expect(result).toBe(`## Other Commits\n\n- ${expected} (aaa)`);
+  });
+
+  test("removes the ignored ticket from a pull request title", () => {
+    const node: GraphNode = {
+      ...makeNode("aaa", "Merge branch 'deps' into 'main'", "PROJ-0 Update deps"),
+      pullRequest: {
+        number: 7,
+        reference: "!7",
+        title: "PROJ-0 Update deps",
+        sourceBranch: "deps",
+        author: "alice",
+        url: "https://git.example/7",
+      },
+    };
+
+    expect(formatChangelog([node], new Map(), [], config)).toBe(
+      "## Other Commits\n\n- Update deps ([!7](https://git.example/7)) @alice",
+    );
+  });
+
+  test("keeps a title that only contains the ignored ticket", () => {
+    const result = formatChangelog([makeNode("aaa", "PROJ-0")], new Map(), [], config);
+
+    expect(result).toContain("- PROJ-0 (aaa)");
+  });
+
+  test("keeps a longer key that starts with the ignored ticket", () => {
+    const nodes = [makeNode("aaa", "PROJ-0-beta Update deps")];
+
+    expect(formatChangelog(nodes, new Map(), [], config)).toContain("- PROJ-0-beta Update deps");
+  });
+
+  test("lists a commit with an ignored and a real ticket only under the real ticket", () => {
+    const nodes = [makeNode("aaa", "PROJ-0 PROJ-1 Update deps")];
+
+    const result = formatChangelog(nodes, new Map(), ["PROJ-1"], config);
+
+    expect(result).toContain("[PROJ-1]");
+    expect(result).not.toContain("Other Commits");
+  });
+});
+
 describe("formatChangelog with pull requests", () => {
   const pr = (number: number, title: string, author: string | null = "alice"): PullRequest => ({
     number,

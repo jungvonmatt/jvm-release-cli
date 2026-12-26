@@ -130,8 +130,13 @@ export function buildGraph(commits: CommitLog[]): GraphNode[] {
 
 /**
  * Extracts unique ticket IDs from graph nodes using the given regex pattern.
+ * Leaves out the IDs that `ignorePattern` matches as a whole, so `PROJ-0` does not match `PROJ-01`.
  */
-export function extractTickets(nodes: GraphNode[], pattern: string): string[] {
+export function extractTickets(
+  nodes: GraphNode[],
+  pattern: string,
+  ignorePattern?: string,
+): string[] {
   const regex = new RegExp(pattern, "g");
   const tickets = new Set<string>();
 
@@ -142,5 +147,8 @@ export function extractTickets(nodes: GraphNode[], pattern: string): string[] {
     }
   }
 
-  return [...tickets];
+  if (!ignorePattern) return [...tickets];
+
+  const ignored = new RegExp(`^(?:${ignorePattern})$`);
+  return [...tickets].filter((ticket) => !ignored.test(ticket));
 }
